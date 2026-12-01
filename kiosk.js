@@ -46,7 +46,7 @@ function KioskButton(){
           opacity: disabled ? 0.5 : 1,
           // volver y basic: sin fondo, con borde y texto del color (negro si no se pasa)
           ...arrowLeft || basic
-            ? { background: 'transparent', color: background || '#111', border: `2px solid ${background || '#111'}` }
+            ? { background: 'white', color: background || '#111', border: `2px solid ${background || '#111'}` }
             : {
               // fondo propio (p. ej. rojo para cancelar); si no, el oscuro del quiosco
               background: background || '#2b303b',
@@ -82,6 +82,8 @@ function BackButton(){
     view: (vnode)=> {
       return  m(KioskButton, {
         onclick: vnode.attrs.onclick,
+        background: vnode.attrs.background,
+        basic: false,
         arrowLeft:true
       }, localize({ und:"Volver", va:"Tornar", ca:"Tornar" }, vnode.attrs.lang))
     }
@@ -240,8 +242,8 @@ function KioskInfoDialog(){
           m(FlexCol, {
             background:'white',
             padding:'1.5rem',
-            maxWidth:'400px',
-            width: '300px',
+            maxWidth:'500px',
+            width: vnode.attrs.width || '300px',
             minHeight:'300px',
             justifyContent:'space-between',
             alignItems:'center',
@@ -251,7 +253,7 @@ function KioskInfoDialog(){
           },
             m(FlexCol,{ alignItems:'center', gap:'2em'},
               m(SVGIcon, { icon: icon, width:40, color: iconColor }),
-              m(Text, { textAlign:'center', whiteSpace:'pre-line' } , localize(text, lang)),
+              m(Text, { fontSize: vnode.attrs.fontSize, textAlign:'center', whiteSpace:'pre-line' } , localize(text, lang)),
             ),
 
             m(RippleEffect,{

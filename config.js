@@ -77,10 +77,14 @@ let config = {
     },
 
     elements: {
-       
+
         /*
         button: {
         }*/
+
+        // variantes de HtmlDropdown: { [type]: { flexStyle, style } }. Se usan con type en los attrs (type: 'secondary')
+        htmlDropdown: {
+        },
 
     },
     
@@ -131,6 +135,9 @@ let config = {
         // fondo de lo activo: lo marcado (CheckboxLabel, SwitchLabel, opción activa de un menú).
         // Antes se llamaba selected: si una app solo define selected, setConfig lo copia aquí
         activeBackground: '#aecbe742',
+        // fondo de lo marcado en los formularios (CheckboxLabel, SwitchLabel, opciones elegidas).
+        // Si una app no lo define, setConfig copia aquí su activeBackground
+        formActiveBackground: '#aecbe742',
         // fondo al pasar el ratón por las opciones de un menú (SecondaryMenu y menús de las apps)
         hoverBackground: '#ffffff',
         pageBackground:'#f1f5f9'
@@ -152,6 +159,10 @@ function setConfig(newConfig) {
 
     if (newConfig.colors?.selected && !newConfig.colors.activeBackground) {
         config.colors.activeBackground = newConfig.colors.selected
+    }
+
+    if (!newConfig.colors?.formActiveBackground && (newConfig.colors?.activeBackground || newConfig.colors?.selected)) {
+        config.colors.formActiveBackground = config.colors.activeBackground
     }
 
     function isObject(item) {

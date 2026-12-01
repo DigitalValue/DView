@@ -147,7 +147,7 @@ function CheckboxLabel(){
             whiteSpace:'wrap',
             ...style,
             ...isChecked ? {
-                background: vnode.attrs.selectedColor || config.colors.activeBackground
+                background: vnode.attrs.selectedColor || config.colors.formActiveBackground
             } : {},
           },
           onclick: () => {
@@ -243,7 +243,7 @@ function SwitchLabel(){
           
           ...style,
           ...isChecked ? {
-            background: vnode.attrs.selectedColor || config.colors.activeBackground 
+            background: vnode.attrs.selectedColor || config.colors.formActiveBackground 
           } : {},
         },
         onclick: () => {
@@ -1676,8 +1676,10 @@ function HtmlDropdown() {
     return {
 
         view: (vnode) => {
-            let { data, name, label, onchange, flexStyle, style, onDropdownOpen, required} = vnode.attrs
+            let { data, name, label, onchange, flexStyle, style, onDropdownOpen, required, type} = vnode.attrs
             let fieldOpen = open || menuVisible
+            // variante (p. ej. type: 'secondary'): su flexStyle y su style vienen de config.elements.htmlDropdown[type]
+            let typeConfig = type && config.elements?.htmlDropdown?.[type] || {}
 
             currentData = data
             currentName = name
@@ -1690,7 +1692,7 @@ function HtmlDropdown() {
             if(selected?.label) val = selected.label
 
             return [
-                m(FlexCol,{width:'100%', ...flexStyle},
+                m(FlexCol,{width:'100%', ...typeConfig.flexStyle, ...flexStyle},
                     label && m(FormLabel,{required}, label),
 
                     m(Tappable, {
@@ -1714,6 +1716,7 @@ function HtmlDropdown() {
                                 borderBottomRightRadius:config.borderRadius,
 
                             }),
+                            ...typeConfig.style,
                             ...style || {},
                             position: 'relative'
                         },
