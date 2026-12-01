@@ -1645,318 +1645,6 @@ function DateSelector() {
 
 
 
-// menu debería de estar dentro, creo yo
-function Menu() {
-    let visible = false
-    let expanded = false
-    let menuMaxHeight = '14.01428571rem'
-    let closeTimeout = null
-    let animationFrame = null
-    let domElement = null
-    let scrollElement = null
-    let lastOpen = false
-    let animationDuration = 160
-    let hasScroll = false
-    let scrollThumbHeight = 0
-    let scrollThumbTop = 0
-
-    function resetMenuBounds() {
-        menuMaxHeight = '14.01428571rem'
-    }
-
-    function getDefaultMaxHeight() {
-        let fontSize = window.getComputedStyle(document.documentElement).fontSize
-        return 14.01428571 * (parseFloat(fontSize) || 16)
-    }
-
-    function fitMenu() {
-        if(!domElement || !domElement.parentElement) return
-
-        let margin = 8
-        let triggerRect = domElement.parentElement.getBoundingClientRect()
-        let viewportHeight = window.visualViewport?.height || window.innerHeight || document.documentElement.clientHeight
-        let maxHeight = getDefaultMaxHeight()
-        let bottomSpace = Math.max(0, viewportHeight - triggerRect.bottom - margin)
-        let nextMaxHeight = Math.max(40, Math.min(maxHeight, bottomSpace))
-        let nextMenuMaxHeight = `${nextMaxHeight}px`
-
-        if (menuMaxHeight != nextMenuMaxHeight) {
-            menuMaxHeight = nextMenuMaxHeight
-        }
-    }
-
-    function updateScrollState() {
-        if(!scrollElement) return false
-
-        let clientHeight = scrollElement.clientHeight
-        let scrollHeight = scrollElement.scrollHeight
-        let nextHasScroll = scrollHeight > clientHeight + 1
-        let trackHeight = Math.max(0, clientHeight - 12)
-        let nextThumbHeight = 0
-        let nextThumbTop = 0
-
-        if(nextHasScroll) {
-            nextThumbHeight = Math.min(trackHeight, Math.max(28, trackHeight * clientHeight / scrollHeight))
-            nextThumbTop = scrollElement.scrollTop / Math.max(1, scrollHeight - clientHeight) * Math.max(0, trackHeight - nextThumbHeight)
-        }
-
-        let changed = hasScroll != nextHasScroll || scrollThumbHeight != nextThumbHeight || scrollThumbTop != nextThumbTop
-
-        hasScroll = nextHasScroll
-        scrollThumbHeight = nextThumbHeight
-        scrollThumbTop = nextThumbTop
-
-        return changed
-    }
-
-    function setVisible(value, onvisiblechange) {
-        if(visible == value) return
-
-        visible = value
-        if(onvisiblechange) onvisiblechange(value)
-    }
-
-    function clearAnimation() {
-        if(closeTimeout) clearTimeout(closeTimeout)
-        if(animationFrame) cancelAnimationFrame(animationFrame)
-
-        closeTimeout = null
-        animationFrame = null
-    }
-
-    function focusMenu() {
-        if(!scrollElement) return
-
-        scrollElement.scrollTop = 0
-        updateScrollState()
-
-        if(document.activeElement != scrollElement) {
-            scrollElement.focus({ preventScroll: true })
-        }
-    }
-
-    function openMenu(onvisiblechange) {
-        clearAnimation()
-        resetMenuBounds()
-        setVisible(true, onvisiblechange)
-        expanded = false
-
-        animationFrame = requestAnimationFrame(() => {
-            fitMenu()
-            expanded = true
-            focusMenu()
-            animationFrame = null
-            m.redraw()
-        })
-    }
-
-    function closeMenu(onvisiblechange) {
-        clearAnimation()
-        expanded = false
-
-        closeTimeout = setTimeout(() => {
-            closeTimeout = null
-            setVisible(false, onvisiblechange)
-            m.redraw()
-        }, animationDuration)
-    }
-
-    function syncOpen(open, onvisiblechange) {
-        if(open == lastOpen) return
-
-        lastOpen = open
-
-        if(open) {
-            openMenu(onvisiblechange)
-        } else {
-            closeMenu(onvisiblechange)
-        }
-    }
-
-    return {
-        oninit: (vnode) => {
-            syncOpen(vnode.attrs.open, vnode.attrs.onvisiblechange)
-        },
-        onbeforeupdate: (vnode) => {
-            syncOpen(vnode.attrs.open, vnode.attrs.onvisiblechange)
-        },
-        onremove: () => {
-            clearAnimation()
-        },
-        view: (vnode) => {
-            let { data, name, onselect } = vnode.attrs
-
-            if(!visible) return null
-
-            return [
-                m("style", `
-                    .dview-html-dropdown-menu {
-                        position: relative;
-                    }
-
-                    .dview-html-dropdown-scroll {
-                        scrollbar-width: thin;
-                        scrollbar-color: ${config.colors?.border || '#cccccc'} #ffffff;
-                    }
-
-                    .dview-html-dropdown-scroll::-webkit-scrollbar {
-                        display: block;
-                        width: 10px;
-                        height: 10px;
-                    }
-
-                    .dview-html-dropdown-scroll::-webkit-scrollbar-track {
-                        background: #ffffff;
-                        border-left: 1px solid ${config.colors?.border || '#cccccc'};
-                        border-radius: 0;
-                    }
-
-                    .dview-html-dropdown-scroll::-webkit-scrollbar-thumb {
-                        background: ${config.colors?.border || '#cccccc'};
-                        border-radius: 0;
-                    }
-
-                    .dview-html-dropdown-scroll::-webkit-scrollbar-corner {
-                        background: #ffffff;
-                        border-radius: 0;
-                    }
-                `),
-
-                m('div', {
-                    class: 'dview-html-dropdown-menu',
-                    oncreate: ({ dom }) => {
-                        domElement = dom
-                        fitMenu()
-                    },
-                    onupdate: ({ dom }) => {
-                        domElement = dom
-                        if(lastOpen) fitMenu()
-                    },
-                    style: {
-                        border:'1px solid #ccc',
-                        borderRadius:'0.5em',
-                        borderTopLeftRadius:'0em',
-                        borderTopRightRadius:'0em',
-                        position: 'absolute',
-                        padding:'0',
-                        left: 0,
-                        marginLeft:'-1px',
-                        width: `calc(100% + 1.5px)`,
-                        minWidth: `calc(100% + 1.5px)`,
-                        top: '100%',
-                        background:'#fff',
-                        zIndex:1000,
-                        maxHeight: expanded ? menuMaxHeight : '0px',
-                        opacity: expanded ? 1 : 0,
-                        transform: expanded ? 'translateY(0)' : 'translateY(-4px)',
-                        transformOrigin: 'top center',
-                        transition: `max-height ${animationDuration}ms ease, opacity ${animationDuration}ms ease, transform ${animationDuration}ms ease`,
-                        pointerEvents: expanded ? 'auto' : 'none',
-                        overflow:'hidden',
-                        ...config.form?.focusStyle || {}
-                    },
-                },
-                    [
-                        m('div', {
-                            class: 'dview-html-dropdown-scroll',
-                            tabindex: -1,
-                            oncreate: ({ dom }) => {
-                                scrollElement = dom
-                                if(lastOpen) focusMenu()
-                                if(updateScrollState()) m.redraw()
-                            },
-                            onupdate: ({ dom }) => {
-                                scrollElement = dom
-                                if(updateScrollState()) m.redraw()
-                            },
-                            onscroll: () => {
-                                if(updateScrollState()) m.redraw()
-                            },
-                            style: {
-                                maxHeight: menuMaxHeight,
-                                overflowX:'hidden',
-                                overflowY: expanded ? 'scroll' : 'hidden',
-                                scrollbarGutter:'stable',
-                                outline:'none',
-                                boxSizing:'border-box',
-                            }
-                        },
-                            m(FlexCol, {overflow:'hidden'},
-                                vnode.children.map((o)=>
-                                m(Tappable, {
-                                    style: {
-                                        padding: '0.8em 1em',
-                                        cursor: 'pointer',
-                                        borderBottom:`1px solid ${config.colors?.border}`,
-                                        ...config.form?.dropdown?.option
-                                    },
-                                    hover: {
-                                        background: '#f0f0f0'
-                                    },
-                                    onclick:(e)=>{
-                                        e.preventDefault()
-                                        e.stopPropagation()
-
-                                        if(onselect) onselect(o)
-                                    }
-                                }, o.icon || o.description
-                                    ? m(FlexRow, { gap:'0.75em', alignItems:'center' },
-                                        o.icon ? m(SVGIcon, { icon: o.icon }) : null,
-
-                                        m(FlexCol, { gap:'0.1em' },
-                                            m(Text, {
-                                                userSelect:'none',
-                                                fontWeight: data && name && data[name] != undefined && (String(o?.value) === String(data[name]) || o == data[name]) ?'bold': 'normal'
-                                            }, o.label || o),
-
-                                            o.description ? m(SmallText, { userSelect:'none', color: config.colors?.secondaryText }, o.description) : null
-                                        ),
-
-                                        o.right ? 
-                                        m(Text, {color: config.colors.secondaryText}, o.right )
-                                        : null
-                                    )
-                                    : m(Text, {
-                                        userSelect:'none',
-                                        fontWeight: data && name && data[name] != undefined && (String(o?.value) === String(data[name]) || o == data[name]) ?'bold': 'normal'
-                                    }, o.label || o))
-                            )
-                        )),
-
-                        hasScroll ? m('div', {
-                            style: {
-                                position:'absolute',
-                                top:'6px',
-                                right:'4px',
-                                bottom:'6px',
-                                width:'6px',
-                                borderRadius:'999px',
-                                background:'#eef2f7',
-                                opacity: expanded ? 1 : 0,
-                                pointerEvents:'none',
-                                transition:`opacity ${animationDuration}ms ease`,
-                            }
-                        },
-                            m('div', {
-                                style: {
-                                    position:'absolute',
-                                    top:`${scrollThumbTop}px`,
-                                    right:0,
-                                    left:0,
-                                    height:`${scrollThumbHeight}px`,
-                                    borderRadius:'999px',
-                                    background:'#94a3b8',
-                                }
-                            })
-                        ) : null
-                    ]
-                )
-            ]
-        }
-    }
-}
-
-
 // dropdown sin utilizar el select html
 function HtmlDropdown() {
     let open = false;
@@ -2017,6 +1705,8 @@ function HtmlDropdown() {
                             ? {
                                 borderBottomLeftRadius:'0em',
                                 borderBottomRightRadius:'0em',
+                                borderTopLeftRadius:config.borderRadius,
+                                borderTopRightRadius:config.borderRadius,
                             } : {
                                 borderTopLeftRadius:config.borderRadius,
                                 borderTopRightRadius:config.borderRadius,
@@ -2092,6 +1782,318 @@ function HtmlDropdown() {
             ]
         }
     }
+
+    // Lista desplegable de HtmlDropdown: se abre con animación, se ajusta al espacio que queda debajo
+    // y lleva su propia barra de scroll
+    function Menu() {
+        let visible = false
+        let expanded = false
+        let menuMaxHeight = '14.01428571rem'
+        let closeTimeout = null
+        let animationFrame = null
+        let domElement = null
+        let scrollElement = null
+        let lastOpen = false
+        let animationDuration = 160
+        let hasScroll = false
+        let scrollThumbHeight = 0
+        let scrollThumbTop = 0
+
+        function resetMenuBounds() {
+            menuMaxHeight = '14.01428571rem'
+        }
+
+        function getDefaultMaxHeight() {
+            let fontSize = window.getComputedStyle(document.documentElement).fontSize
+            return 14.01428571 * (parseFloat(fontSize) || 16)
+        }
+
+        function fitMenu() {
+            if(!domElement || !domElement.parentElement) return
+
+            let margin = 8
+            let triggerRect = domElement.parentElement.getBoundingClientRect()
+            let viewportHeight = window.visualViewport?.height || window.innerHeight || document.documentElement.clientHeight
+            let maxHeight = getDefaultMaxHeight()
+            let bottomSpace = Math.max(0, viewportHeight - triggerRect.bottom - margin)
+            let nextMaxHeight = Math.max(40, Math.min(maxHeight, bottomSpace))
+            let nextMenuMaxHeight = `${nextMaxHeight}px`
+
+            if (menuMaxHeight != nextMenuMaxHeight) {
+                menuMaxHeight = nextMenuMaxHeight
+            }
+        }
+
+        function updateScrollState() {
+            if(!scrollElement) return false
+
+            let clientHeight = scrollElement.clientHeight
+            let scrollHeight = scrollElement.scrollHeight
+            let nextHasScroll = scrollHeight > clientHeight + 1
+            let trackHeight = Math.max(0, clientHeight - 12)
+            let nextThumbHeight = 0
+            let nextThumbTop = 0
+
+            if(nextHasScroll) {
+                nextThumbHeight = Math.min(trackHeight, Math.max(28, trackHeight * clientHeight / scrollHeight))
+                nextThumbTop = scrollElement.scrollTop / Math.max(1, scrollHeight - clientHeight) * Math.max(0, trackHeight - nextThumbHeight)
+            }
+
+            let changed = hasScroll != nextHasScroll || scrollThumbHeight != nextThumbHeight || scrollThumbTop != nextThumbTop
+
+            hasScroll = nextHasScroll
+            scrollThumbHeight = nextThumbHeight
+            scrollThumbTop = nextThumbTop
+
+            return changed
+        }
+
+        function setVisible(value, onvisiblechange) {
+            if(visible == value) return
+
+            visible = value
+            if(onvisiblechange) onvisiblechange(value)
+        }
+
+        function clearAnimation() {
+            if(closeTimeout) clearTimeout(closeTimeout)
+            if(animationFrame) cancelAnimationFrame(animationFrame)
+
+            closeTimeout = null
+            animationFrame = null
+        }
+
+        function focusMenu() {
+            if(!scrollElement) return
+
+            scrollElement.scrollTop = 0
+            updateScrollState()
+
+            if(document.activeElement != scrollElement) {
+                scrollElement.focus({ preventScroll: true })
+            }
+        }
+
+        function openMenu(onvisiblechange) {
+            clearAnimation()
+            resetMenuBounds()
+            setVisible(true, onvisiblechange)
+            expanded = false
+
+            animationFrame = requestAnimationFrame(() => {
+                fitMenu()
+                expanded = true
+                focusMenu()
+                animationFrame = null
+                m.redraw()
+            })
+        }
+
+        function closeMenu(onvisiblechange) {
+            clearAnimation()
+            expanded = false
+
+            closeTimeout = setTimeout(() => {
+                closeTimeout = null
+                setVisible(false, onvisiblechange)
+                m.redraw()
+            }, animationDuration)
+        }
+
+        function syncOpen(open, onvisiblechange) {
+            if(open == lastOpen) return
+
+            lastOpen = open
+
+            if(open) {
+                openMenu(onvisiblechange)
+            } else {
+                closeMenu(onvisiblechange)
+            }
+        }
+
+        return {
+            oninit: (vnode) => {
+                syncOpen(vnode.attrs.open, vnode.attrs.onvisiblechange)
+            },
+            onbeforeupdate: (vnode) => {
+                syncOpen(vnode.attrs.open, vnode.attrs.onvisiblechange)
+            },
+            onremove: () => {
+                clearAnimation()
+            },
+            view: (vnode) => {
+                let { data, name, onselect } = vnode.attrs
+
+                if(!visible) return null
+
+                return [
+                    m("style", `
+                        .dview-html-dropdown-menu {
+                            position: relative;
+                        }
+
+                        .dview-html-dropdown-scroll {
+                            scrollbar-width: thin;
+                            scrollbar-color: ${config.colors?.border || '#cccccc'} #ffffff;
+                        }
+
+                        .dview-html-dropdown-scroll::-webkit-scrollbar {
+                            display: block;
+                            width: 10px;
+                            height: 10px;
+                        }
+
+                        .dview-html-dropdown-scroll::-webkit-scrollbar-track {
+                            background: #ffffff;
+                            border-left: 1px solid ${config.colors?.border || '#cccccc'};
+                            border-radius: 0;
+                        }
+
+                        .dview-html-dropdown-scroll::-webkit-scrollbar-thumb {
+                            background: ${config.colors?.border || '#cccccc'};
+                            border-radius: 0;
+                        }
+
+                        .dview-html-dropdown-scroll::-webkit-scrollbar-corner {
+                            background: #ffffff;
+                            border-radius: 0;
+                        }
+                    `),
+
+                    m('div', {
+                        class: 'dview-html-dropdown-menu',
+                        oncreate: ({ dom }) => {
+                            domElement = dom
+                            fitMenu()
+                        },
+                        onupdate: ({ dom }) => {
+                            domElement = dom
+                            if(lastOpen) fitMenu()
+                        },
+                        style: {
+                            border:'1px solid #ccc',
+                            borderRadius:'0.5em',
+                            borderTopLeftRadius:'0em',
+                            borderTopRightRadius:'0em',
+                            position: 'absolute',
+                            padding:'0',
+                            left: 0,
+                            marginLeft:'-1px',
+                            width: `calc(100% + 2.5px)`,
+                            minWidth: `calc(100% + 2.5px)`,
+                            top: '100%',
+                            background:'#fff',
+                            zIndex:1000,
+                            maxHeight: expanded ? menuMaxHeight : '0px',
+                            opacity: expanded ? 1 : 0,
+                            transform: expanded ? 'translateY(0)' : 'translateY(-4px)',
+                            transformOrigin: 'top center',
+                            transition: `max-height ${animationDuration}ms ease, opacity ${animationDuration}ms ease, transform ${animationDuration}ms ease`,
+                            pointerEvents: expanded ? 'auto' : 'none',
+                            overflow:'hidden',
+                            ...config.form?.focusStyle || {}
+                        },
+                    },
+                        [
+                            m('div', {
+                                class: 'dview-html-dropdown-scroll',
+                                tabindex: -1,
+                                oncreate: ({ dom }) => {
+                                    scrollElement = dom
+                                    if(lastOpen) focusMenu()
+                                    if(updateScrollState()) m.redraw()
+                                },
+                                onupdate: ({ dom }) => {
+                                    scrollElement = dom
+                                    if(updateScrollState()) m.redraw()
+                                },
+                                onscroll: () => {
+                                    if(updateScrollState()) m.redraw()
+                                },
+                                style: {
+                                    maxHeight: menuMaxHeight,
+                                    overflowX:'hidden',
+                                    overflowY: expanded ? 'scroll' : 'hidden',
+                                    scrollbarGutter:'stable',
+                                    outline:'none',
+                                    boxSizing:'border-box',
+                                }
+                            },
+                                m(FlexCol, {overflow:'hidden'},
+                                    vnode.children.map((o)=>
+                                    m(Tappable, {
+                                        style: {
+                                            padding: '0.8em 1em',
+                                            cursor: 'pointer',
+                                            borderBottom:`1px solid ${config.colors?.border}`,
+                                            ...config.form?.dropdown?.option
+                                        },
+                                        hover: {
+                                            background: '#f0f0f0'
+                                        },
+                                        onclick:(e)=>{
+                                            e.preventDefault()
+                                            e.stopPropagation()
+
+                                            if(onselect) onselect(o)
+                                        }
+                                    }, o.icon || o.description
+                                        ? m(FlexRow, { gap:'0.75em', alignItems:'center' },
+                                            o.icon ? m(SVGIcon, { icon: o.icon }) : null,
+
+                                            m(FlexCol, { gap:'0.1em' },
+                                                m(Text, {
+                                                    userSelect:'none',
+                                                    fontWeight: data && name && data[name] != undefined && (String(o?.value) === String(data[name]) || o == data[name]) ?'bold': 'normal'
+                                                }, o.label || o),
+
+                                                o.description ? m(SmallText, { userSelect:'none', color: config.colors?.secondaryText }, o.description) : null
+                                            ),
+
+                                            o.right ? 
+                                            m(Text, {color: config.colors.secondaryText}, o.right )
+                                            : null
+                                        )
+                                        : m(Text, {
+                                            userSelect:'none',
+                                            fontWeight: data && name && data[name] != undefined && (String(o?.value) === String(data[name]) || o == data[name]) ?'bold': 'normal'
+                                        }, o.label || o))
+                                )
+                            )),
+
+                            hasScroll ? m('div', {
+                                style: {
+                                    position:'absolute',
+                                    top:'6px',
+                                    right:'4px',
+                                    bottom:'6px',
+                                    width:'6px',
+                                    borderRadius:'999px',
+                                    background:'#eef2f7',
+                                    opacity: expanded ? 1 : 0,
+                                    pointerEvents:'none',
+                                    transition:`opacity ${animationDuration}ms ease`,
+                                }
+                            },
+                                m('div', {
+                                    style: {
+                                        position:'absolute',
+                                        top:`${scrollThumbTop}px`,
+                                        right:0,
+                                        left:0,
+                                        height:`${scrollThumbHeight}px`,
+                                        borderRadius:'999px',
+                                        background:'#94a3b8',
+                                    }
+                                })
+                            ) : null
+                        ]
+                    )
+                ]
+            }
+        }
+    }
 }
 
 
@@ -2102,17 +2104,19 @@ function Switch() {
 
   return {
     view: ({ attrs }) => {
-      // Carril: el de la app (config.elements.switch) o el de siempre
-      let { isActive, style, width = 60, height = 30, activeColor = config.colors.active, activeBg = config.elements?.switch?.activeBg || '#c4d5f1', inactiveBg = config.elements?.switch?.inactiveBg || '#eee', onchange, data, name, label } = attrs
+      // Carril: el de la app (config.elements.switch) o el de siempre.
+      // padding: hueco entre carril y bola (la bola mide height - 2 * padding).
+      // activeColor / inactiveColor: color de la bola; knobStyle: estilo extra de la bola
+      let { isActive, style, width = 60, height = 30, padding = 5, marginTop = '0.5em', activeColor = config.colors.active, inactiveColor = '#ccc', knobStyle = {}, activeBg = config.elements?.switch?.activeBg || '#c4d5f1', inactiveBg = config.elements?.switch?.inactiveBg || '#eee', onchange, data, name, label } = attrs
 
-      return m(FlexRow, { gap: '0.5em', alignItems: 'center', marginTop: '0.5em' }, // tal vez se pueda quitar el margin
+      return m(FlexRow, { gap: '0.5em', alignItems: 'center', marginTop: marginTop },
 
         m('div', {
           style: {
             background: isActive || data && name && data[name] ? activeBg : inactiveBg,
             width: width + 'px',
             height: height +'px' ,
-            padding: '5px',
+            padding: padding + 'px',
             borderRadius: '50px',
             cursor: 'pointer',
             ...style
@@ -2136,14 +2140,15 @@ function Switch() {
           }),
           m('label', {
             style: {
-              width: (height - 10)  +'px',
-              height: (height -10)  +'px' ,
-              background: isActive || data && name && data[name] ? activeColor : '#ccc',
+              width: (height - 2 * padding)  +'px',
+              height: (height - 2 * padding)  +'px' ,
+              background: isActive || data && name && data[name] ? activeColor : inactiveColor,
               display: 'flex',
               cursor: 'pointer',
               borderRadius: '50px',
               transition: 'all 0.25s ease 0s',
               marginLeft: isActive || data && name && data[name] ? (width - height) +'px' : '0px',
+              ...knobStyle
             }
           })
         ]),
