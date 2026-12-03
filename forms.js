@@ -195,6 +195,7 @@ function CheckboxLabel(){
             m(FlexCol, {maxWidth:'85%', width:'85%', gap:'0.2em', marginLeft:'0.5em'},
                 m(small ? SmallText : Text,{ 
                     ...(config.form?.formLabel || {}),
+                    fontSize: small ? '0.875em' : '',
                     maxWidth:'70%', 
                     userSelect:'none', 
                     padding:'0em',
@@ -204,7 +205,6 @@ function CheckboxLabel(){
                 description ? 
                 m(SmallText, {color:config.colors.secondaryText}, localize(description)): null
             ),
-
             
             info 
             ? m(InfoTooltip, {text:info, position: infoPosition, style: {  fontStyle:'normal', fontSize:'10px' }}) 
@@ -2200,9 +2200,23 @@ function IntegerInput(){
         data[name] = parsed
     }
 
+    // Suma o resta un salto sin pasarse de min ni max. Devuelve false si ya estaba en el límite.
+    function step(direction, { max, min=0, jump=1, onchange }) {
+        let current = data[name] || 0
+        let next = current + direction * jump
+
+        if (max != undefined && next > max) next = max
+        if (min != undefined && next < min) next = min
+        if (next == current) return false
+
+        data[name] = next
+        if (onchange) onchange(direction)
+        return true
+    }
+
     return {
         view: (vnode)=>{
-            let { max, min=0, label, onchange, flexStyle= {}, jump=1, required, style = {}, canEdit, disabled, extra, hideValue } = vnode.attrs
+            let { max, min=0, label, onchange, flexStyle= {}, jump=1, required, style = {}, canEdit, disabled, extra, hideValue, kiosk, mobile } = vnode.attrs
 
             data = vnode.attrs.data || {}
             name = vnode.attrs.name || ''
@@ -2277,43 +2291,83 @@ function IntegerInput(){
                                 vnode.children 
                             ),
 
-                            m(FlexRow,
-                                m(IconButton,{
-                                    icon:'minus',
-                                    color: !disabled && data[name] != undefined && data[name]>min ? config.colors.red : 'lightgrey',
-                                    onclick:(e)=>{
-                                        if(disabled) return
-                                        if(min == undefined || data[name]>min){
-                                            data[name] -= jump
-                                            
-                                            if(onchange) onchange(-1)
-                                        }
-                                    }
+                            m(FlexRow, { gap: kiosk ? '1rem' : mobile ? '0.5rem' : '' },
+                                m(IntegerButton, {
+                                    ...vnode.attrs,
+                                    direction: -1,
+                                    active: !disabled && value() > min,
                                 }),
 
-                                m(IconButton,{
-                                    icon:'add',
-                                    color: disabled || max !=undefined && (data[name] == max || max == 0) ? 'lightgrey':  config.colors.green,
-                                    onclick:(e)=>{
-                                        if(disabled) return
-                                        if(!data[name]) data[name] = 0
-
-                                        console.log('MAX', max,  data[name])
-
-                                        if(max == undefined || data[name] < max){
-                                            data[name] += jump
-
-                                            if(onchange) onchange(1)
-                                        }
-
-                                    
-                                    }
+                                m(IntegerButton, {
+                                    ...vnode.attrs,
+                                    direction: 1,
+                                    active: !disabled && (max == undefined || value() < max),
                                 })
                             )
                         )
                     )
                 )
             ]
+        }
+    }
+
+    // Botón +/−: un toque suma un salto; si se mantiene pulsado, repite y acelera.
+    function IntegerButton(){
+        let timeout = null
+        let interval = null
+
+        function stop() {
+            clearTimeout(timeout)
+            clearInterval(interval)
+            removeEventListener('pointerup', stop)
+            removeEventListener('pointercancel', stop)
+            m.redraw()
+        }
+
+        function repeat(attrs, delay) {
+            clearInterval(interval)
+            interval = setInterval(() => {
+                if (!step(attrs.direction, attrs)) stop()
+                m.redraw()
+            }, delay)
+        }
+
+        return {
+            onremove: stop,
+            view: (vnode)=>{
+                let { direction, active, kiosk, mobile } = vnode.attrs
+                let iconSize = kiosk ? 32 : mobile ? 24 : 18
+
+                return m("div", {
+                    role: 'button',
+                    "aria-label": direction > 0 ? 'Sumar' : 'Restar',
+                    "aria-disabled": !active,
+                    style: {
+                        display: 'flex',
+                        cursor: active ? 'pointer' : 'default',
+                        touchAction: 'manipulation',
+                        userSelect: 'none',
+                    },
+                    onpointerdown: (e)=>{
+                        if (!active) return
+                        e.preventDefault()
+
+                        step(direction, vnode.attrs)
+                        addEventListener('pointerup', stop)
+                        addEventListener('pointercancel', stop)
+
+                        timeout = setTimeout(() => {
+                            repeat(vnode.attrs, 100)
+                            timeout = setTimeout(() => repeat(vnode.attrs, 10), 2500)
+                        }, 300)
+                    },
+                }, m(SVGIcon, {
+                    icon: direction > 0 ? 'add' : 'minus',
+                    width: iconSize,
+                    height: iconSize,
+                    color: !active ? 'lightgrey' : direction > 0 ? config.colors.green : config.colors.red,
+                }))
+            }
         }
     }
 }
