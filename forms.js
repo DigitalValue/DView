@@ -514,11 +514,13 @@ function DateInput(){
         oninit:(vnode)=>{
             let { data, name } = vnode.attrs;
 
+            // lee dd/mm/aaaa y también aaaa/mm/dd (lo que guarda), con / o -
             if(data && data[name]){
-                let splitted = data[name].split('/')
-                state.day = splitted[0]
+                let splitted = String(data[name]).slice(0, 10).split(/[\/-]/)
+                let yearFirst = splitted[0].length == 4
+                state.day = yearFirst ? splitted[2] : splitted[0]
                 state.month = splitted[1]
-                state.year = splitted[2]
+                state.year = yearFirst ? splitted[0] : splitted[2]
             }
         },
         view:(vnode)=>{
@@ -576,7 +578,7 @@ function DateInput(){
                             })
                         ),
 
-                        open ? m(Calendar, vnode.attrs) : null
+                        open ? m(CalendarPopup, vnode.attrs) : null
                     )
                 )
             ]
@@ -590,14 +592,13 @@ function DateInput(){
             return state.day !== 'dd' && state.month !== 'mm' && state.year !== 'aaaa';
         }
 
+        // a medias no hay fecha: se vacía, así se puede borrar
         function persist({data,name, onchange, oninput}) {
-            if (isComplete()) {
-                let stored = `${state.year}/${state.month}/${state.day}`;
-                if (data && name) data[name] = stored;
-                
-                if (onchange) onchange({target:{value:stored}});
-                if (oninput) oninput({target:{value:stored}});
-            }
+            let stored = isComplete() ? `${state.year}/${state.month}/${state.day}` : '';
+
+            if (data && name) data[name] = stored;
+            if (onchange) onchange({target:{value:stored}});
+            if (oninput) oninput({target:{value:stored}});
         }
 
         function advance() {
@@ -686,8 +687,8 @@ function DateInput(){
                             e.preventDefault();
                             if (currentSeg === 0) state.day = 'dd';
                             else if (currentSeg === 1) state.month = 'mm';
-                            else state.year = 'yyyy';
-                            //persist(vnode.attrs);
+                            else state.year = 'aaaa';
+                            persist(vnode.attrs);
                             m.redraw();
                         }
                     },
@@ -717,7 +718,7 @@ function DateInput(){
                     let index = vnode.attrs.index;
 
                     let isActive = currentSeg === index;
-                    let hasValue = !['dd','mm','yyyy'].includes(vnode.children);
+                    let hasValue = !['dd','mm','aaaa'].includes(vnode.children);
 
                     return m('span', {
                         tabindex: 0,
@@ -743,6 +744,40 @@ function DateInput(){
     }
 
 
+    // Como el desplegable de un input date: fixed, debajo del campo o encima si no cabe. Dentro de un elemento con
+    // transform (el Modal) fixed se coloca respecto a él, por eso se resta su origen (top/left 0)
+    function CalendarPopup(){
+        let dom;
+
+        function place() {
+            dom.style.top = '0px';
+            dom.style.left = '0px';
+
+            let origin = dom.getBoundingClientRect();
+            let rect = dom.parentElement.getBoundingClientRect();
+            let above = window.innerHeight - rect.bottom < dom.offsetHeight + 8 && rect.top > dom.offsetHeight + 8;
+
+            dom.style.top = (above ? rect.top - dom.offsetHeight - 4 : rect.bottom + 4) - origin.top + 'px';
+            dom.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - dom.offsetWidth - 8)) - origin.left + 'px';
+            dom.style.width = rect.width + 'px';
+        }
+
+        return {
+            oncreate: (vnode) => {
+                dom = vnode.dom;
+                place();
+                window.addEventListener('scroll', place, true);
+                window.addEventListener('resize', place);
+            },
+            onupdate: place,
+            onremove: () => {
+                window.removeEventListener('scroll', place, true);
+                window.removeEventListener('resize', place);
+            },
+            view: (vnode) => m('div', { style: { position: 'fixed', zIndex: 10000 } }, m(Calendar, vnode.attrs))
+        }
+    }
+
     function Calendar(){
 
         // rango de años visible en el picker — se extiende al hacer scroll
@@ -753,16 +788,12 @@ function DateInput(){
         let yearRangeEnd   = viewYear + 5;
         let scrollElem = null;
         let calStyle = {
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            left: '0px',
-            right: '0px',
             minWidth:'200px',
             background: '#fff',
             border: '1px solid #ccc',
             borderRadius: '0.5em',
             boxShadow: '0 2px 10px 0 rgba(34,36,38,.15)',
-            zIndex: 1000,
+            zIndex: 10000,
             padding: '0.75em',
         };
 
@@ -1027,7 +1058,28 @@ function DateInput(){
                                 
                                 m.redraw()
                             }
-                        })
+                        }),
+
+                        // borrar la fecha, si hay algo escrito
+                        state.day != 'dd' || state.month != 'mm' || state.year != 'aaaa'
+                        ? m(FlexRow, { justifyContent: 'flex-end', marginTop: '0.5em', paddingTop: '0.5em', borderTop: '1px solid #eee' },
+                            m(Tappable, {
+                                style: { padding: '0.25em 0.5em', borderRadius: '4px', fontSize: '0.85em', color: '#db2828', cursor: 'pointer' },
+                                hover: { background: '#fff0f0' },
+                                onclick: (e) => {
+                                    e.stopPropagation();
+                                    state.day = 'dd';
+                                    state.month = 'mm';
+                                    state.year = 'aaaa';
+                                    open = false;
+                                    currentSeg = null;
+                                    if (data && name) data[name] = '';
+                                    if (onchange) onchange({ target: { value: '' } });
+                                    if (oninput) oninput({ target: { value: '' } });
+                                }
+                            }, localize({ und: 'Borrar', va: 'Esborrar', ca: 'Esborrar' }))
+                        )
+                        : null
                     )
                 }
             }

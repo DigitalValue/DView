@@ -666,6 +666,7 @@ function Button() {
             color: 'black',
             border: 'none',
             background: 'transparent',
+            padding: '0.2em',
             hover,
             onmousedown
         },
@@ -2034,6 +2035,10 @@ function SVGIcon() {
         lock: [
             m("rect", { x: "3", y: "11", width: "18", height: "11", rx: "2", ry: "2" }),
             m("path", { d: "M7 11V7a5 5 0 0 1 10 0v4" })
+        ],
+        undo: [
+            m("path", { d: "M9 14 4 9l5-5" }),
+            m("path", { d: "M4 9h10.5a5.5 5.5 0 0 1 0 11H11" })
         ],
         user: [
             m("circle", { cx: "12", cy: "8", r: "4" }),

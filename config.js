@@ -89,7 +89,7 @@ let config = {
     },
     
     dialogs: {
-
+        header: '',
     },
     
     layout: {

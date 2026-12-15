@@ -720,7 +720,7 @@ function Modal(){
         position:'absolute',
         flex: '0 0 auto',
         backgroundColor:'white',
-        overflow:'hidden',
+        // overflow:'hidden',
         margin:'0 auto',
         borderRadius:config.borderRadius || '1em',
         transform: config.fixedModals ? 'translateX(-50%)': 'translate(-50%,-50%)',
@@ -799,7 +799,7 @@ function Modal(){
                 },  
                     vnode.attrs.header ?
                     m(ModalHeader,{  justifyContent:'space-between', alignItems:'center'},
-                        m(H2,{marginBottom:0}, vnode.attrs.header),
+                        m(H2,{marginBottom:0, ...config.dialogs?.header}, vnode.attrs.header),
 
                         m(IconButton,{
                             width:26,
@@ -864,6 +864,8 @@ function ModalFooter(){
         view:(vnode)=>{
             return m(FlexRow,{ 
                 background:'#fafafa',
+                borderBottomLeftRadius:config.borderRadius || '1em',
+                borderBottomRightRadius:config.borderRadius || '1em',
                 borderTop:'1px solid #22242626', 
                 justifyContent:'end', 
                 padding:'1em', gap:'1em',
