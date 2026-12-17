@@ -422,7 +422,7 @@ function Input() {
               onblur: (e) => {
                 focused = false;
                 Object.keys(config.form?.focusStyle || {}).forEach((key) => {
-                  e.target.style[key] = config.form.baseStyle[key]
+                  e.target.style[key] = (style && style[key]) ?? config.form.baseStyle[key] ?? ''
                 })
 
                 if (vnode.attrs.onblur) {
