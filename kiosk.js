@@ -242,8 +242,9 @@ function KioskInfoDialog(){
           m(FlexCol, {
             background:'white',
             padding:'1.5rem',
-            maxWidth:'500px',
-            width: vnode.attrs.width || '300px',
+            maxWidth:'90%',
+            boxSizing:'border-box',
+            width: vnode.attrs.width || '300px',
             minHeight:'300px',
             justifyContent:'space-between',
             alignItems:'center',

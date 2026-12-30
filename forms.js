@@ -86,6 +86,13 @@ function Checkbox(){
             minWidth:'17px', 
             height:'17px',
             minHeight:'17px',
+        },
+        // para tocar con el dedo (quioscos)
+        'large': {
+            width:'40px',
+            minWidth:'40px',
+            height:'40px',
+            minHeight:'40px',
         }
     }
 
@@ -94,10 +101,11 @@ function Checkbox(){
             let { data, name, info, description, required, onchange,label, disabled=false, checked, vertical=false, size = 'normal'} = vnode.attrs
 
             return [
-                m(FlexRow, { flexDirection: vertical ? "column-reverse" : "row", gap:'0.5em', alignItems:'start' },
+                m(FlexRow, { flexDirection: vertical ? "column-reverse" : "row", gap:'0.5em', alignItems: size == 'large' ? 'center' : 'start' },
                     
                     m("input",{
                         type:'checkbox',
+                        id: vnode.attrs.id,
                         disabled,
                         checked: data && name ? data[name] : checked,
                         style: {
@@ -116,7 +124,7 @@ function Checkbox(){
 
                    
                     m(size == 'small' ? SmallText: FormLabel, 
-                        { info: info, description, required: required, style: {padding:0, margin:0},  disabled: disabled }, 
+                        { for: vnode.attrs.id, info: info, description, required: required, style: {padding:0, margin:0, ...vnode.attrs.labelStyle},  disabled: disabled }, 
                     label),
                     
                 )
@@ -1102,15 +1110,16 @@ function TranslationInput(){
             }
 
             if(vnode.attrs.initialLang){
-                selectedlang = languages.findIndex((e)=> e == vnode.attrs.initialLang) || 0
+                selectedlang = Math.max(0, languages.indexOf(vnode.attrs.initialLang))
             }
 
-            if(data && name && data[name] && typeof data[name] == "object" && !data[name]?.[languages[selectedlang]]) {
-                for(let i = 0; i < languages.length; i++) {
-                    if(data[name]?.[languages[i]]) {
-                        selectedlang = i
-                        return
-                    }
+            // Si el idioma inicial no tiene texto, se empieza por el primero que lo tenga: es, va, ca y el resto
+            if(data && name && data[name] && typeof data[name] == "object" && !data[name][languages[selectedlang]]) {
+                let lang = ['es', 'va', 'ca', ...languages].find((l)=> data[name][l])
+
+                if(lang) {
+                    if(!languages.includes(lang)) languages.push(lang)
+                    selectedlang = languages.indexOf(lang)
                 }
             }
 
@@ -1299,6 +1308,7 @@ function Dropdown(){
 
                     m("select",{
                         disabled,
+                        id: vnode.attrs.id,
                         style: {
                             ...(config.form?.baseStyle),
                             ...vnode.attrs.size == 'small' ?
@@ -1317,7 +1327,7 @@ function Dropdown(){
                             m.redraw()
                         }
                     },
-                        m("option",{ disabled:true, selected: true}, placeholder ||  "Selecciona una opción"),
+                        m("option",{ disabled:true, selected: !(data && data[name])}, placeholder ||  "Selecciona una opción"),
                         //, selected:true
                         vnode.children.map((o)=> m("option",{
                             value: typeof o =='object' ? o.value: o, 
@@ -1339,7 +1349,7 @@ function RadioButtons() {
     
     return {
         view:(vnode)=>{
-            let { data, name, label, onchange, disabled=false, info, description, required, direction } = vnode.attrs
+            let { data, name, label, onchange, disabled=false, info, description, required, direction, kiosk } = vnode.attrs
             
             return [
                 m(FlexCol,{width:'100%', gap: "5px", ...vnode.attrs.style},
@@ -1357,7 +1367,27 @@ function RadioButtons() {
                                 display: "flex",
                                 gap: "0.5em",
                                 alignItems: "center",
-                                width: "fit-content"
+                                width: "fit-content",
+                                // en el quiosco se toca con el dedo: cada opción es una casilla a todo el ancho
+                                ...kiosk ? {
+                                    width: "100%",
+                                    minHeight: "68px",
+                                    boxSizing: "border-box",
+                                    padding: "0.5em 1em",
+                                    gap: "0.8em",
+                                    borderRadius: "0.5em",
+                                    border: `2px solid ${data && name && data[name] == (o.value != undefined ? o.value : o) ? config.colors.active : config.colors.border}`,
+                                    background: "white"
+                                } : {}
+                            },
+                            role: 'radio',
+                            "aria-checked": String(!!(data && name && data[name] == (o.value != undefined ? o.value : o))),
+                            tabindex: disabled ? -1 : 0,
+                            onkeydown: (e)=> {
+                                if(e.key == 'Enter' || e.key == ' ') {
+                                    e.preventDefault()
+                                    e.currentTarget.click()
+                                }
                             },
                             onclick: ()=> {
                                 if(disabled)
@@ -1375,10 +1405,10 @@ function RadioButtons() {
 
                             m(FlexRow, {
                                 style: {
-                                    width: "20px",
-                                    height: "20px",
-                                    minWidth: "20px",
-                                    minHeight: "20px",
+                                    width: kiosk ? "1.5em" : "20px",
+                                    height: kiosk ? "1.5em" : "20px",
+                                    minWidth: kiosk ? "1.5em" : "20px",
+                                    minHeight: kiosk ? "1.5em" : "20px",
                                     justifyContent: "center",
                                     alignItems: "center",
                                     borderRadius: "100px",
@@ -1387,13 +1417,13 @@ function RadioButtons() {
                             },
                                 m(Div, { style: {
                                     background: data && name && data[name] == (o.value != undefined ? o.value : o) ? disabled ? "gray" : config.colors.active : "white",
-                                    width: "10px",
-                                    height: "10px",
+                                    width: kiosk ? "0.75em" : "10px",
+                                    height: kiosk ? "0.75em" : "10px",
                                     borderRadius: "100px"
                                 }})
                             ),
 
-                            m(Text, o.label || o))
+                            m(Text, kiosk ? { fontSize: '1.2em', lineHeight: '1.3em' } : {}, o.label || o))
                         )
                     )
                 )
@@ -2217,6 +2247,7 @@ function Switch() {
 
 
 // input that only gets integers
+// bigButtons: el − y el + van fuera del campo, a la derecha, como dos botones grandes (para tocar en el móvil)
 function IntegerInput(){ 
 
     let on = false;
@@ -2268,95 +2299,94 @@ function IntegerInput(){
 
     return {
         view: (vnode)=>{
-            let { max, min=0, label, onchange, flexStyle= {}, jump=1, required, style = {}, canEdit, disabled, extra, hideValue, kiosk, mobile } = vnode.attrs
+            let { max, min=0, label, onchange, flexStyle= {}, jump=1, required, style = {}, canEdit, disabled, extra, hideValue, kiosk, mobile, bigButtons } = vnode.attrs
 
             data = vnode.attrs.data || {}
             name = vnode.attrs.name || ''
+
+            let buttons = [-1, 1].map((direction) => m(IntegerButton, {
+                ...vnode.attrs,
+                direction: direction,
+                active: !disabled && (direction < 0 ? value() > min : max == undefined || value() < max),
+            }))
 
             return [
                 m(FlexCol, { ...flexStyle},
                     label ? m(FormLabel, {required:required}, label) : null,
 
-                    m("div",{
-                        style: {
-                            ...(config.form?.baseStyle),
-                            ...style
-                        }
-                    }, 
-                        m(FlexRow,{alignItems:'center',justifyContent:'space-between'},
-                            m("div", {style:{ opacity: disabled ? '0.6' : '1', display:'flex', alignItems:'center', gap:'0.5em', position:'relative' }},
-                                canShowInput(vnode.attrs) && on ?
-                                m("input",{
-                                    type:"number",
-                                    value: value(),
-                                    "aria-labelledby": vnode.attrs["aria-labelledby"],
-                                    style:{
-                                        width:'100%',
-                                        maxWidth:'80px',
-                                        border:0,
-                                        outline:0,
-                                        padding:0,
-                                        fontFamily: config.fontFamily,
-                                        fontSize:'1em',
-                                        color:'inherit'
-                                    },
-                                    oncreate:({dom})=> dom.focus(),
-                                    onblur: () => on = false,
-                                    onkeydown:(e)=>{
-                                        if(e.key =='Enter' || e.key =='Escape') on = false
-                                    },
-                                    oninput:(e)=> writeValue(e.target.value, vnode.attrs)
-                                })
-                                : !hideValue ? [
-                                    canShowInput(vnode.attrs) ?
-                                    m(Tappable, {
-                                        style: { position:'absolute', left:'-10px', top:'50%', transform:'translateY(-50%)' },
-                                        onclick:(e)=>{
-                                            on = true
-                                            e.stopPropagation()
-                                        }
-                                    }, m(SVGIcon, { icon:'edit', width: 12, height:12 })) : null,
-
-                                    m("span",{
-                                        role: 'spinbutton',
+                    m(FlexRow, { gap: '0.5em' },
+                        m("div",{
+                            style: {
+                                ...(config.form?.baseStyle),
+                                flex: style.width ? 'none' : 1,
+                                ...style
+                            }
+                        }, 
+                            m(FlexRow,{alignItems:'center',justifyContent:'space-between'},
+                                m("div", {style:{ opacity: disabled ? '0.6' : '1', display:'flex', alignItems:'center', gap:'0.5em', position:'relative' }},
+                                    canShowInput(vnode.attrs) && on ?
+                                    m("input",{
+                                        type:"number",
+                                        value: value(),
                                         "aria-labelledby": vnode.attrs["aria-labelledby"],
-                                        "aria-valuenow": value(),
-                                        "aria-valuemin": min,
-                                        "aria-valuemax": max,
-                                        style: {
-                                            paddingLeft: canShowInput(vnode.attrs) ? '0.5em': '',
-                                            cursor: canShowInput(vnode.attrs) ? 'text' : 'default',
+                                        style:{
+                                            width:'100%',
+                                            maxWidth:'80px',
+                                            border:0,
+                                            outline:0,
+                                            padding:0,
+                                            fontFamily: config.fontFamily,
+                                            fontSize:'1em',
+                                            color:'inherit'
                                         },
-                                        onclick:(e)=> {
-                                            if(!canShowInput(vnode.attrs)) return
-                                            on = true
-                                            e.stopPropagation()
-                                        }
-                                    }, value()),
+                                        oncreate:({dom})=> dom.focus(),
+                                        onblur: () => on = false,
+                                        onkeydown:(e)=>{
+                                            if(e.key =='Enter' || e.key =='Escape') on = false
+                                        },
+                                        oninput:(e)=> writeValue(e.target.value, vnode.attrs)
+                                    })
+                                    : !hideValue ? [
+                                        canShowInput(vnode.attrs) ?
+                                        m(Tappable, {
+                                            style: { position:'absolute', left:'-10px', top:'50%', transform:'translateY(-50%)' },
+                                            onclick:(e)=>{
+                                                on = true
+                                                e.stopPropagation()
+                                            }
+                                        }, m(SVGIcon, { icon:'edit', width: 12, height:12 })) : null,
 
-                                    extra ? 
-                                    m("span", extra ): null,
+                                        m("span",{
+                                            role: 'spinbutton',
+                                            "aria-labelledby": vnode.attrs["aria-labelledby"],
+                                            "aria-valuenow": value(),
+                                            "aria-valuemin": min,
+                                            "aria-valuemax": max,
+                                            style: {
+                                                paddingLeft: canShowInput(vnode.attrs) ? '0.5em': '',
+                                                cursor: canShowInput(vnode.attrs) ? 'text' : 'default',
+                                            },
+                                            onclick:(e)=> {
+                                                if(!canShowInput(vnode.attrs)) return
+                                                on = true
+                                                e.stopPropagation()
+                                            }
+                                        }, value()),
 
-                                ] : null,
+                                        extra ? 
+                                        m("span", extra ): null,
 
-                                // se le puede pasar elementos dentro
-                                vnode.children 
-                            ),
+                                    ] : null,
 
-                            m(FlexRow, { gap: kiosk ? '1rem' : mobile ? '0.5rem' : '' },
-                                m(IntegerButton, {
-                                    ...vnode.attrs,
-                                    direction: -1,
-                                    active: !disabled && value() > min,
-                                }),
+                                    // se le puede pasar elementos dentro
+                                    vnode.children 
+                                ),
 
-                                m(IntegerButton, {
-                                    ...vnode.attrs,
-                                    direction: 1,
-                                    active: !disabled && (max == undefined || value() < max),
-                                })
+                                !bigButtons ? m(FlexRow, { gap: kiosk ? '1rem' : mobile ? '0.5rem' : '' }, buttons) : null
                             )
-                        )
+                        ),
+
+                        bigButtons ? buttons : null
                     )
                 )
             ]
@@ -2387,7 +2417,7 @@ function IntegerInput(){
         return {
             onremove: stop,
             view: (vnode)=>{
-                let { direction, active, kiosk, mobile } = vnode.attrs
+                let { direction, active, kiosk, mobile, bigButtons } = vnode.attrs
                 let iconSize = kiosk ? 32 : mobile ? 24 : 18
 
                 return m("div", {
@@ -2399,6 +2429,16 @@ function IntegerInput(){
                         cursor: active ? 'pointer' : 'default',
                         touchAction: 'manipulation',
                         userSelect: 'none',
+                        ...bigButtons && {
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '48px',
+                            minHeight: '44px',
+                            boxSizing: 'border-box',
+                            background: 'white',
+                            border: `1px solid ${config.colors.border}`,
+                            borderRadius: vnode.attrs.style?.borderRadius || config.borderRadius,
+                        }
                     },
                     onpointerdown: (e)=>{
                         if (!active) return
@@ -2417,7 +2457,7 @@ function IntegerInput(){
                     icon: direction > 0 ? 'add' : 'minus',
                     width: iconSize,
                     height: iconSize,
-                    color: !active ? 'lightgrey' : direction > 0 ? config.colors.green : config.colors.red,
+                    color: !active ? 'lightgrey' : bigButtons ? 'black' : direction > 0 ? config.colors.green : config.colors.red,
                 }))
             }
         }
